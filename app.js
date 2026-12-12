@@ -14,6 +14,9 @@ const I18N = {
     startGame: "Start Game",
     settingsTitle: "Settings",
     languageLabel: "Language",
+    categoriesLabel: "Active Categories",
+    selectAll: "Select All",
+    minOneCategory: "Please keep at least one category active.",
     customCsvLabel: "Load another CSV file (optional)",
     customCsvHelp: "By default, the app loads questions.csv from GitHub. You can also test a local semicolon-separated (;) CSV file here.",
     resetBoard: "Reset Current Board",
@@ -43,6 +46,9 @@ const I18N = {
     startGame: "Lancer la partie",
     settingsTitle: "Paramètres",
     languageLabel: "Langue",
+    categoriesLabel: "Catégories actives",
+    selectAll: "Tout cocher",
+    minOneCategory: "Veuillez garder au moins une catégorie active.",
     customCsvLabel: "Charger un autre fichier CSV (optionnel)",
     customCsvHelp: "Par défaut, l'application charge questions.csv depuis GitHub. Vous pouvez aussi tester un fichier CSV local (séparateur point-virgule ;) ici.",
     resetBoard: "Réinitialiser le plateau",
@@ -68,6 +74,7 @@ let state = {
   ],
   currentTurn: 0,
   questions: [],
+  activeCategories: [],
   boardIds: [],
   usedIds: [],
   currentQuestion: null
@@ -88,6 +95,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("lang-select").value = state.lang;
   setupEventListeners();
   await loadDefaultCSV();
+  syncActiveCategories();
   if (!state.boardIds.length) {
     pickRandomBoard();
   }
@@ -106,6 +114,7 @@ function loadSavedState() {
       const parsed = JSON.parse(saved);
       if (parsed.teams) state.teams = parsed.teams;
       if (typeof parsed.currentTurn === "number") state.currentTurn = parsed.currentTurn;
+      if (Array.isArray(parsed.activeCategories)) state.activeCategories = parsed.activeCategories;
       if (parsed.boardIds) state.boardIds = parsed.boardIds;
       if (parsed.usedIds) state.usedIds = parsed.usedIds;
     } catch (_) {}
@@ -116,6 +125,7 @@ function saveState() {
   localStorage.setItem("jeopardize_state", JSON.stringify({
     teams: state.teams,
     currentTurn: state.currentTurn,
+    activeCategories: state.activeCategories,
     boardIds: state.boardIds,
     usedIds: state.usedIds
   }));
@@ -132,8 +142,18 @@ async function loadDefaultCSV() {
   }
 }
 
+function getAllCategories() {
+  return [...new Set(state.questions.map(q => q.category))];
+}
+
+function syncActiveCategories() {
+  const allCats = getAllCategories();
+  const validSaved = state.activeCategories.filter(cat => allCats.includes(cat));
+  state.activeCategories = validSaved.length > 0 ? validSaved : [...allCats];
+}
+
 function pickRandomBoard() {
-  const categories = [...new Set(state.questions.map(q => q.category))];
+  const categories = state.activeCategories.length > 0 ? state.activeCategories : getAllCategories();
   const pointsList = [...new Set(state.questions.map(q => q.points))].sort((a, b) => a - b);
   const selected = [];
 
@@ -239,10 +259,10 @@ function renderBoard() {
   if (!state.questions.length) return;
 
   const boardQuestions = state.questions.filter(q => state.boardIds.includes(q.id));
-  const categories = [...new Set(state.questions.map(q => q.category))];
+  const categories = getAllCategories().filter(cat => state.activeCategories.includes(cat));
   const pointsList = [...new Set(state.questions.map(q => q.points))].sort((a, b) => a - b);
 
-  boardEl.style.gridTemplateColumns = `repeat(${categories.length}, minmax(105px, 1fr))`;
+  boardEl.style.gridTemplateColumns = `repeat(${Math.max(categories.length, 1)}, minmax(105px, 1fr))`;
 
   categories.forEach(cat => {
     const header = document.createElement("div");
@@ -270,6 +290,46 @@ function renderBoard() {
       }
       boardEl.appendChild(tile);
     });
+  });
+}
+
+function renderCategoryCheckboxes() {
+  const container = document.getElementById("categories-list");
+  if (!container) return;
+  container.innerHTML = "";
+  const allCats = getAllCategories();
+
+  allCats.forEach(cat => {
+    const label = document.createElement("label");
+    label.className = "category-checkbox-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = cat;
+    checkbox.checked = state.activeCategories.includes(cat);
+
+    checkbox.addEventListener("change", () => {
+      const checked = Array.from(container.querySelectorAll("input[type='checkbox']:checked"))
+        .map(cb => cb.value);
+
+      if (checked.length === 0) {
+        checkbox.checked = true;
+        alert((I18N[state.lang] || I18N.en).minOneCategory);
+        return;
+      }
+
+      state.activeCategories = checked;
+      pickRandomBoard();
+      saveState();
+      renderBoard();
+    });
+
+    const span = document.createElement("span");
+    span.textContent = cat;
+
+    label.appendChild(checkbox);
+    label.appendChild(span);
+    container.appendChild(label);
   });
 }
 
@@ -383,11 +443,20 @@ function setupEventListeners() {
 
   // Settings
   document.getElementById("btn-settings").addEventListener("click", () => {
+    renderCategoryCheckboxes();
     settingsModal.classList.remove("hidden");
   });
 
   document.getElementById("btn-close-settings").addEventListener("click", () => {
     settingsModal.classList.add("hidden");
+  });
+
+  document.getElementById("btn-select-all-cats")?.addEventListener("click", () => {
+    state.activeCategories = getAllCategories();
+    renderCategoryCheckboxes();
+    pickRandomBoard();
+    saveState();
+    renderBoard();
   });
 
   document.getElementById("lang-select").addEventListener("change", (e) => {
@@ -413,12 +482,14 @@ function setupEventListeners() {
       const parsed = parseSemicolonCSV(ev.target.result);
       if (parsed.length > 0) {
         state.questions = parsed;
+        state.activeCategories = getAllCategories();
         state.usedIds = [];
         pickRandomStartingTeam();
         pickRandomBoard();
         saveState();
         renderScoreboard();
         renderBoard();
+        renderCategoryCheckboxes();
         settingsModal.classList.add("hidden");
       }
     };
