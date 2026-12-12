@@ -219,6 +219,11 @@ body {
   font-size: 0.85rem;
 }
 
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
+
 .btn-block {
   width: 100%;
 }
@@ -416,6 +421,43 @@ body {
   height: 1px;
   background: #2a4bb3;
   margin: 12px 0;
+}
+
+.categories-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.categories-header .field-label {
+  margin-bottom: 0;
+}
+
+.categories-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.category-checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid #2a4bb3;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.category-checkbox-item input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 
 .help-text {
